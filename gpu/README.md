@@ -52,7 +52,11 @@ Besides the device and build requirements ([README.md](../README.md),
   features as it starts). Tested on Adreno 840 (Qualcomm's driver, Vulkan 1.4.295,
   Android 16), ARM Mali-G715 (Google Pixel 9a / Tensor G4, driver `v1.r54p3`, Vulkan
   1.4.343), and ARM Mali-G2 Ultra NX MC12 (MediaTek MT6995 / Dimensity 9600 Pro, driver
-  `v1.r56p0`, Android 17). A watch's system draws with less: where no driver's device is
+  `v1.r56p0`, Android 17). Devices without `VK_EXT_robustness2::nullDescriptor` — such as
+  ARM **Mali-G720 MC8** (POCO X8 Pro / MediaTek Dimensity 8500-Ultra, driver `v1.r49p1`)
+  and **Mali-G925** — are also accepted through 64 KiB + 1×1 typed zero stand-ins
+  (`dummies.rs`), capability-gated 32-bit float blend fallback (`render.rs`), and
+  `VK_EXT_rasterization_order_attachment_access` in-place tile-memory reads. A watch's system draws with less: where no driver's device is
   over the floor, the app starts its host once more under the small floor
   (`M2V_SMALL_FLOOR`; floor.rs, `small`: `shaderOutputLayer` not required, compute
   workgroups of 512), and the GPU then draws for the apps alone, the window server
@@ -265,14 +269,17 @@ two-subpass own-inputs `VkRenderPass` on Qualcomm proprietary drivers for single
 passes with ≥ 2 colour attachments to avoid an Adreno 840 FlexRender direct-mode vs. GMEM
 split bug (which also affects `VK_KHR_dynamic_rendering_local_read`).
 
-For ARM Mali drivers that report `VK_EXT_robustness2::nullDescriptor` (tested on
-Mali-G715 `v1.r54p3` / Pixel 9a and Mali-G2 Ultra NX `v1.r56p0` / MT6995),
-`metal2vulkan.patch` makes five optional features per-device instead of part of the
-required floor (`robustImageAccess2`, `shaderClipDistance`,
+For ARM Mali drivers — both Vulkan 1.4 drivers reporting `VK_EXT_robustness2::nullDescriptor`
+(Mali-G715 `v1.r54p3` / Pixel 9a, Mali-G2 Ultra NX `v1.r56p0` / MT6995) and Vulkan 1.3
+drivers without `VK_EXT_robustness2` (Mali-G720 MC8 `v1.r49p1` / POCO X8 Pro) —
+`metal2vulkan.patch` makes `nullDescriptor` and five optional features per-device instead
+of part of the required floor (`robustImageAccess2`, `shaderClipDistance`,
 `shaderTessellationAndGeometryPointSize`, `multiViewport`,
-`vertexPipelineStoresAndAtomics`) and keeps `VK_EXT_external_memory_host` pointer imports
-restricted to `HOST_COHERENT` memory types so cross-process IOSurface transfers continue
-through `reims-vgpu`'s Vulkan-mapped copy fallback.
+`vertexPipelineStoresAndAtomics`), backs missing `nullDescriptor` slots with typed zero
+stand-ins (`dummies.rs`), falls back to unblended `R32Float` writes when
+`COLOR_ATTACHMENT_BLEND` is unreported (`render.rs`), and keeps `VK_EXT_external_memory_host`
+pointer imports restricted to `HOST_COHERENT` memory types so cross-process IOSurface
+transfers continue through `reims-vgpu`'s Vulkan-mapped copy fallback.
 
 See [docs/gpu/in-place-attachment-reads.md](../docs/gpu/in-place-attachment-reads.md) for
 the full root-cause breakdown, standalone Vulkan reproducer table, compatibility
